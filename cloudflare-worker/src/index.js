@@ -12,6 +12,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     if (origin !== APP_ORIGIN) return new Response("Forbidden origin", { status: 403 });
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: cors });
+    if (!env.APP_ACCESS_CODE || request.headers.get("X-App-Code") !== env.APP_ACCESS_CODE) return Response.json({ error: "访问口令不正确" }, { status: 401, headers: cors });
     if (!env.OPENAI_API_KEY) return Response.json({ error: "服务端尚未配置 OPENAI_API_KEY" }, { status: 503, headers: cors });
     try {
       const body = await request.json();
