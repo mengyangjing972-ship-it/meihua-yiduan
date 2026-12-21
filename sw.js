@@ -1,5 +1,5 @@
-const CACHE = "meihua-yiduan-v1";
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE = "meihua-yiduan-v2";
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./lunar.js"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
   self.skipWaiting();
