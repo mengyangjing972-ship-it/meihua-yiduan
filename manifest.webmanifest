@@ -1,0 +1,19 @@
+{
+  "name": "梅花·易断",
+  "short_name": "梅花易断",
+  "description": "离线梅花易数排盘与取象辅助工具",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f3ed",
+  "theme_color": "#18251f",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
