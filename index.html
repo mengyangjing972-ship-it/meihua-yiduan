@@ -113,12 +113,65 @@ function autoCast(){const raw=$("castDateTime").value;if(!raw){alert("请先选�
 }
 function manualCast(){let up=trigrams[+$("upper").value],lo=trigrams[+$("lower").value],mov=+$("moving").value;calc(up,lo,mov,$("manualQuestion").value||"（未填写问题）",$("manualTime").value||"未填写","手动输入上卦、下卦与动爻")}
 function lineHTML(bits,mov,offset){return `<div class="lines">${bits.map((v,i)=>`<div class="line ${v?"yang":"yin"} ${mov===i+1?"moving":""}"></div>`).join("")}</div>`}
+function classifyQuestion(q){
+ const s=q.toLowerCase();
+ const groups=[
+  ["出行/交通",/火车|高铁|飞机|出行|旅行| поезд|坐车|航班|车票|路上|旅途| поезд/],
+  ["感情/关系",/感情|恋爱|复合|前任|对象|暧昧|喜欢|单相思|分手|结婚|关系/],
+  ["寻物/失物",/找不到|丢了|丢失|遗失|被偷|被盗|失物|东西在哪|车在哪/],
+  ["工作/学业",/工作|事业|面试|考试|升学|学习|上岸|录取|辞职|同事/],
+  ["财务/交易",/钱|收入|赚钱|财运|投资|借款|欠款|交易|买卖|退款/],
+  ["健康/安全",/身体|健康|生病|受伤|安全|事故|手术|检查/]
+ ];
+ return groups.find(x=>x[1].test(s))?.[0]||"一般事项";
+}
+function elementRelation(a,b){
+ const gen={木:"火",火:"土",土:"金",金:"水",水:"木"},ctl={木:"土",土:"水",水:"火",火:"金",金:"木"};
+ if(a===b)return "比和";
+ if(gen[a]===b)return "体生用，传统上取体力外泄、付出增加之象";
+ if(gen[b]===a)return "用生体，传统上取外部助力、资源回流之象";
+ if(ctl[a]===b)return "体克用，传统上取主体有能力制约事情之象";
+ if(ctl[b]===a)return "用克体，传统上取事情对主体形成压力或牵制之象";
+ return "生克关系需复核";
+}
+function buildInterpretation(d){
+ const kind=classifyQuestion(d.q), moving=d.mov?["初","二","三","四","五","上"][d.mov-1]+"爻":"无动爻";
+ const bodyUse=d.body&&d.use?elementRelation(d.body.el,d.use.el):"未按动爻法区分体用";
+ const baseTone= d.base.includes("泰")||d.base.includes("临")||d.base.includes("谦")||d.base.includes("益")||d.base.includes("升")?"偏向渐进、通达或有所增益的象意":
+ d.base.includes("否")||d.base.includes("困")||d.base.includes("蹇")||d.base.includes("剥")||d.base.includes("未济")?"偏向受阻、未定或需要调整的象意":"提示事情存在变化因素，需结合互卦、变卦与体用综合判断";
+ const changeTone=d.changed.includes("泰")||d.changed.includes("临")||d.changed.includes("益")||d.changed.includes("解")||d.changed.includes("晋")?"变卦象意偏向逐步打开或缓和":
+ d.changed.includes("否")||d.changed.includes("困")||d.changed.includes("蹇")||d.changed.includes("讼")||d.changed.includes("剥")?"变卦象意提示后续仍可能有阻力或争议":"变卦显示情势转向另一阶段，不能单凭卦名判定吉凶";
+ const categories={
+ "出行/交通":"重点看行程是否顺畅、途中是否需要协调，以及临时变动。卦象只能提供传统象意参考，不能查知列车正晚点、停运、站台或事故信息。",
+ "感情/关系":"重点看双方互动、沟通状态、关系中的主动与被动，以及后续是否出现调整。卦象不能读取对方真实想法，也不能代替对方明确表达。",
+ "寻物/失物":"重点看物品可能呈现的环境、遮挡、移动、经手或暂时难寻等象意。卦象不能确认物品是否被盗，也不能代替现场查找和询问。",
+ "工作/学业":"重点看当前条件、竞争或协作关系、执行过程及后续变化。卦象不能保证录取、通过或获得职位。",
+ "财务/交易":"重点看投入与回报、资源流动、谈判条件及风险。卦象不能预测确定收益，也不应作为投资或借贷决策依据。",
+ "健康/安全":"仅作传统文化象意讨论，不用于诊断或判断事故风险。身体不适应及时就医，现实安全事项以核实和专业信息为准。",
+ "一般事项":"先看事情当前状态，再看过程中隐藏的牵制因素，最后看变化趋势。问题越具体，取象越容易收敛。"
+ };
+ const motion=d.mov===0?"本卦没有标出动爻，本工具不强行指定体用或动爻应期。":`动在第${d.mov}爻（${moving}）。可将其视为本次分析的变化触发点；爻位高低可作阶段性提示，但不能机械换算成具体日期。`;
+ const sections=[
+  `【问题识别】${kind}。系统根据你输入的问题关键词归类，若分类不贴切，应以问题实际含义为准。`,
+  `【本卦·当前主象】${d.base}。上卦${d.up.n}属${d.up.el}，取象为${d.up.nature}；下卦${d.lo.n}属${d.lo.el}，取象为${d.lo.nature}。本卦提供事情当前结构的主线：${baseTone}。`,
+  `【互卦·过程与内在因素】${d.mut}。上互${d.mutUp.n}（${d.mutUp.el}），下互${d.mutLo.n}（${d.mutLo.el}）。互卦作为过程层面的辅助观察，提示不要只看表面结果，也要留意中间环节、沟通与隐藏条件。`,
+  `【变卦·趋势】${d.changed}。变后上卦${d.chUp.n}（${d.chUp.el}），下卦${d.chLo.n}（${d.chLo.el}）。${changeTone}。这是趋势参考，不等于事情已经发生。`,
+  `【体用·力量关系】体卦${d.body?d.body.n+"（"+d.body.el+"）":"未指定"}；用卦${d.use?d.use.n+"（"+d.use.el+"）":"未指定"}。判断：${bodyUse}。原排盘记录为：${d.rel}。体用分配沿用本软件当前约定：动爻所在经卦为用，另一经卦为体；不同传承可能不同。`,
+  `【动爻·关键变化】${motion}`,
+  `【结合问题的落地分析】${categories[kind]}`,
+  `【方位与取象】上卦方位为${d.up.dir}，下卦方位为${d.lo.dir}。可作为传统取象线索，不可直接当成具体地点、人物或事实的证明。`,
+  `【应期】本版本暂不把爻位或卦数硬换算成日期。应期需要明确采用的门派规则，并结合卦气旺衰、动静及所问事项；在规则未确定前，不给出伪精确日期。`,
+  `【其他可能解释】同一卦象可因提问背景、起卦时机、体用分配流派不同而有不同侧重。以上是依据当前排盘字段生成的规则化分析，不是完整的古籍爻辞断卦，也不是外部大模型的自由推理。`,
+  `【无法由卦象确认的事实】现实中的列车状态、他人内心、物品确切位置、疾病诊断、金钱到账等，都需要现实证据核实。不要把象意当作已证实事实。`
+ ];
+ return sections.join("\\n\\n");
+}
 function render(d){$("result").style.display="block";$("questionOut").textContent=`所问：${d.q}　｜　${d.time}`;
  const cards=[["本卦",d.base,d.up,d.lo,d.bits,d.mov],["互卦",d.mut,d.mutUp,d.mutLo,[...d.bits.slice(1,4),...d.bits.slice(2,5)],0],["变卦",d.changed,d.chUp,d.chLo,[...d.bits].map((v,i)=>d.mov===i+1?1-v:v),0]];
  $("hexes").innerHTML=cards.map(c=>`<div class="hexbox"><div><span>${c[0]}</span><strong>${c[1]}</strong><span>${c[2].n}${c[2].sym}上 · ${c[3].n}${c[3].sym}下</span></div>${lineHTML(c[4],c[5])}</div>`).join("");
  let el=$("analysis");el.innerHTML=`<p>上卦：${d.up.n}（${d.up.el}，${d.up.dir}，${d.up.nature}）</p><p>下卦：${d.lo.n}（${d.lo.el}，${d.lo.dir}，${d.lo.nature}）</p><p>动爻：${d.mov===0?"无动爻":`第${d.mov}爻`}</p><p>体卦：${d.body?d.body.n+"（"+d.body.el+"）":"未按动爻法指定"}；用卦：${d.use?d.use.n+"（"+d.use.el+"）":"未按动爻法指定"}</p><p>体用关系：${d.rel}</p><p class="muted">体用分配采用本工具约定：动爻所在经卦为用，另一经卦为体。不同传承可能有不同规则。</p>`;
- let outline=`镜头一：本卦【${d.base}】。上卦${d.up.n}象：${d.up.nature}；下卦${d.lo.n}象：${d.lo.nature}。结合问题讨论主象，但不可直接当作事实。\\n\\n镜头二：互卦【${d.mut}】。上互卦${d.mutUp.n}、下互卦${d.mutLo.n}，用于辅助观察过程或内在因素。\\n\\n镜头三：变卦【${d.changed}】。动爻变化后，上卦${d.chUp.n}、下卦${d.chLo.n}，可作为变化趋势的传统象征性参考。\\n\\n镜头四：体用。体=${d.body?d.body.n+"（"+d.body.el+"）":"未指定"}；用=${d.use?d.use.n+"（"+d.use.el+"）":"未指定"}；关系=${d.rel}。\\n\\n镜头五：方位与环境取象。可参考卦象方位：上卦${d.up.dir}、下卦${d.lo.dir}。取象：${d.up.nature}；${d.lo.nature}。需结合现场证据，不可据此断定具体地点。\\n\\n镜头六：应期。当前排盘未设定统一应期算法，需由使用者说明所采用的门派规则；不得编造确定日期。\\n\\n问题：${d.q}\\n起卦方式：${d.source}\\n起卦记录：${d.time}\\n\\n请在进一步解读时，分别列出卦理依据、其他可能解释和无法由卦象确认的事实。不要使用“绝对”“必然”等保证性措辞。`;
- $("outline").innerHTML=`<div class="report" id="reportText"></div>`;$("reportText").textContent=outline;window.currentReport=`问题：${d.q}\\n本卦：${d.base}；互卦：${d.mut}；变卦：${d.changed}\\n上卦：${d.up.n}（${d.up.el}）；下卦：${d.lo.n}（${d.lo.el}）\\n动爻：${d.mov||"无"}\\n体用：${d.body?d.body.n:"未指定"} / ${d.use?d.use.n:"未指定"}；${d.rel}\\n${outline}`;
+ const outline=buildInterpretation(d);
+ $("outline").innerHTML=`<div class="report" id="reportText"></div>`;$("reportText").textContent=outline;window.currentReport=`问题：${d.q}\\n本卦：${d.base}；互卦：${d.mut}；变卦：${d.changed}\\n上卦：${d.up.n}（${d.up.el}）；下卦：${d.lo.n}（${d.lo.el}）\\n动爻：${d.mov||"无"}\\n体用：${d.body?d.body.n:"未指定"} / ${d.use?d.use.n:"未指定"}；${d.rel}\\n\\n${outline}`;
  $("result").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function copyReport(){let t=window.currentReport||"";if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>alert("已复制完整分析材料"));else{let a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();alert("已复制")}}
