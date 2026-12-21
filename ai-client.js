@@ -8,6 +8,9 @@
       return;
     }
     try { localStorage.setItem("meihua_ai_endpoint", endpoint); } catch (_) {}
+    const accessCode = ($("aiAccessCode")?.value || "").trim();
+    if (!accessCode) { alert("请填写你自己设置的 AI 服务访问口令。"); $("aiAccessCode")?.focus(); return; }
+    try { localStorage.setItem("meihua_ai_access_code", accessCode); } catch (_) {}
     const button = $("aiAnalyzeButton");
     const output = $("aiReport");
     button.disabled = true;
@@ -28,7 +31,7 @@
     };
     try {
       const response = await fetch(endpoint + "/analyze", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", "X-App-Code": accessCode },
         body: JSON.stringify({ question: d.q, chart, material: window.currentReport || "" })
       });
       const data = await response.json();
