@@ -56,5 +56,7 @@
     if (input) {
       try { input.value = localStorage.getItem("meihua_ai_endpoint") || ""; } catch (_) {}
     }
+    const code = $("aiAccessCode");
+    if (code) { try { code.value = localStorage.getItem("meihua_ai_access_code") || ""; } catch (_) {} }
   });
 })();
