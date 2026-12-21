@@ -24,13 +24,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:20px}
 <main>
 <div class="tabs"><button class="tab active" id="autoTab" onclick="switchMode('auto')">自动起卦</button><button class="tab" id="manualTab" onclick="switchMode('manual')">手动排盘</button></div>
 <section class="card" id="autoPanel">
-<h2>时间起卦</h2><p class="hint">采用常见年月日时数起卦法：年支数＋农历月＋农历日取上卦，再加时支数取下卦与动爻。请自行核对农历日期。</p>
-<div class="grid">
-<div class="field"><label>年支数（子1、丑2…亥12）</label><input id="year" type="number" min="1" max="12" value="7"></div>
-<div class="field"><label>农历月份（1–12）</label><input id="month" type="number" min="1" max="12" value="11"></div>
-<div class="field"><label>农历日期（1–30）</label><input id="day" type="number" min="1" max="30" value="2"></div>
-<div class="field"><label>时支数（子1、丑2…亥12）</label><input id="hour" type="number" min="1" max="12" value="7"></div>
-</div>
+<h2>时间起卦</h2><p class="hint">直接选择公历年月日和时间，软件自动换算农历年月日、年支数与时支数，再按常见年月日时数法起卦。时间按手机当前时区解释。</p>
+<div class="field"><label>起卦日期与时间</label><input id="castDateTime" type="datetime-local"></div>
+<p class="hint" id="lunarPreview">选择时间后自动显示对应农历日期。</p>
 <div class="field" style="margin-top:10px"><label>所问之事 / 原始问题</label><textarea id="question" placeholder="例如：堂哥的车找不到了，是否被盗？"></textarea></div>
 <button class="full" onclick="autoCast()">起卦并排盘</button>
 </section>
@@ -94,9 +90,27 @@ function calc(up,lo,mov,q,time,source){
  render(data);
 }
 function relation(a,b){const gen={木:"火",火:"土",土:"金",金:"水",水:"木"},ctl={木:"土",土:"水",水:"火",火:"金",金:"木"};if(a===b)return "体用比和";if(gen[a]===b)return "体生用（体泄）";if(gen[b]===a)return "用生体（用生扶体）";if(ctl[a]===b)return "体克用";if(ctl[b]===a)return "用克体";return "关系待核"}
-function autoCast(){let y=+$("year").value,m=+$("month").value,d=+$("day").value,h=+$("hour").value;if(![y,m,d,h].every(Number.isFinite)||y<1||y>12||m<1||m>12||d<1||d>30||h<1||h>12){alert("请检查年支、农历月日和时支范围。");return}
+const earthlyBranches=["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
+const chineseNums={"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9,"十":10,"十一":11,"十二":12};
+const lunarDays=["初一","初二","初三","初四","初五","初六","初七","初八","初九","初十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十","廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"];
+function localDateTimeValue(d){const p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
+function getLunarParts(date){
+ const parts=new Intl.DateTimeFormat("zh-CN-u-ca-chinese",{year:"numeric",month:"long",day:"numeric"}).formatToParts(date);
+ const val=t=>parts.find(p=>p.type===t)?.value||"";
+ const yearText=val("year"),monthText=val("month"),dayText=val("day");
+ const branch=earthlyBranches.find(b=>yearText.includes(b));
+ const monthNumber=chineseNums[monthText.replace("闰","").replace("月","")];
+ const dayNumber=lunarDays.indexOf(dayText)+1;
+ if(!branch||!monthNumber||!dayNumber)throw new Error("手机系统暂不支持自动农历换算，请更新系统或使用手动排盘。");
+ return {yearText,branch,yearNumber:earthlyBranches.indexOf(branch)+1,monthNumber,monthText,dayNumber,dayText};
+}
+function refreshLunarPreview(){const raw=$("castDateTime").value;if(!raw)return;try{const [datePart,timePart]=raw.split("T"),[yy,mm,dd]=datePart.split("-").map(Number),[hh,mi]=timePart.split(":").map(Number),date=new Date(yy,mm-1,dd,hh,mi);const l=getLunarParts(date);const h=earthlyBranches[Math.floor(((hh+1)%24)/2)];$("lunarPreview").textContent=`农历：${l.yearText} ${l.monthText}${l.dayText} · ${h}时（年支数${l.yearNumber}，时支数${earthlyBranches.indexOf(h)+1}）`;}catch(e){$("lunarPreview").textContent=e.message;}}
+function autoCast(){const raw=$("castDateTime").value;if(!raw){alert("请先选择起卦日期和时间。");return}
+ try{const [datePart,timePart]=raw.split("T"),[yy,mm,dd]=datePart.split("-").map(Number),[hh,mi]=timePart.split(":").map(Number),date=new Date(yy,mm-1,dd,hh,mi);const l=getLunarParts(date),hourBranch=earthlyBranches[Math.floor(((hh+1)%24)/2)],h=earthlyBranches.indexOf(hourBranch)+1,y=l.yearNumber,m=l.monthNumber,d=l.dayNumber;
  let s=y+m+d,up=trig(mod(s,8)||8),lo=trig(mod(s+h,8)||8),mov=mod(s+h,6)||6;
- calc(up,lo,mov,$("question").value||"（未填写问题）",`年支数${y}＋农历月${m}＋农历日${d}；时支数${h}`,"时间起卦：年支＋农历月＋农历日取上卦；再加时支取下卦与动爻");
+ const solar=`${yy}年${mm}月${dd}日 ${String(hh).padStart(2,"0")}:${String(mi).padStart(2,"0")}`;
+ calc(up,lo,mov,$("question").value||"（未填写问题）",`公历${solar}；农历${l.yearText}${l.monthText}${l.dayText}；年支数${y}＋农历月${m}＋农历日${d}；${hourBranch}时（时支数${h}）`,"公历时间自动换算农历后起卦：年支＋农历月＋农历日取上卦；再加时支取下卦与动爻");
+ }catch(e){alert(e.message);}
 }
 function manualCast(){let up=trigrams[+$("upper").value],lo=trigrams[+$("lower").value],mov=+$("moving").value;calc(up,lo,mov,$("manualQuestion").value||"（未填写问题）",$("manualTime").value||"未填写","手动输入上卦、下卦与动爻")}
 function lineHTML(bits,mov,offset){return `<div class="lines">${bits.map((v,i)=>`<div class="line ${v?"yang":"yin"} ${mov===i+1?"moving":""}"></div>`).join("")}</div>`}
@@ -110,6 +124,6 @@ function render(d){$("result").style.display="block";$("questionOut").textConten
 }
 function copyReport(){let t=window.currentReport||"";if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>alert("已复制完整分析材料"));else{let a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();alert("已复制")}}
 function downloadReport(){let blob=new Blob([window.currentReport||""],{type:"text/plain;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="梅花易数排盘报告.txt";a.click();URL.revokeObjectURL(a.href)}
-trigrams.forEach((t,i)=>{let o1=document.createElement("option"),o2=document.createElement("option");o1.value=o2.value=i;o1.textContent=`${t.n}（${t.sym} ${t.el}）`;o2.textContent=o1.textContent;$("upper").appendChild(o1);$("lower").appendChild(o2)});$("upper").value="5";$("lower").value="4";
+trigrams.forEach((t,i)=>{let o1=document.createElement("option"),o2=document.createElement("option");o1.value=o2.value=i;o1.textContent=`${t.n}（${t.sym} ${t.el}）`;o2.textContent=o1.textContent;$("upper").appendChild(o1);$("lower").appendChild(o2)});$("upper").value="5";$("lower").value="4";$("castDateTime").value=localDateTimeValue(new Date());$("castDateTime").addEventListener("change",refreshLunarPreview);$("castDateTime").addEventListener("input",refreshLunarPreview);refreshLunarPreview();
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 </script></body></html>
