@@ -44,9 +44,10 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:20px}
 <section class="card result" id="result">
 <h2>排盘结果</h2><div id="questionOut" class="muted"></div><div class="hexrow" id="hexes"></div>
 <h3>卦象与体用</h3><div id="analysis"></div>
-<h3>镜头式分析提纲</h3><div id="outline"></div>
+<h3>本地规则分析</h3><div id="outline"></div>
+<div class="card" style="margin-top:14px;background:#f2f5ef"><h2>AI 深度解卦</h2><p class="hint">接入 OpenAI 模型后，AI 会结合原始问题与完整排盘进行综合分析。API 密钥保存在服务端，不放进手机网页。</p><div class="field"><label>AI 服务地址（部署 Worker 后填写）</label><input id="aiEndpoint" type="url" placeholder="https://你的服务名.你的账号.workers.dev"></div><button id="aiAnalyzeButton" class="full" onclick="runAiInterpretation(window.currentDivination)">AI 深度解卦</button><div id="aiReport" class="report" style="display:none;margin-top:12px"></div><div class="actions"><button id="copyAiButton" class="secondary" style="display:none" onclick="copyAiReport()">复制 AI 分析</button></div></div>
 <div class="actions"><button onclick="copyReport()">复制完整分析材料</button><button class="secondary" onclick="downloadReport()">下载 TXT</button></div>
-<p class="hint">复制后可交给 AI 做进一步文字分析。软件本身不调用外部 AI，也不会把推断伪装成事实。</p>
+<p class="hint">本地规则分析可离线使用；AI 深度解卦需要配置独立服务地址与 API 密钥。</p>
 </section>
 <section class="card"><h2>使用说明</h2>
 <p class="hint">本工具是排盘与学习辅助，不是经过验证的预测系统。自动起卦采用一种常见时间起卦规则；不同门派、软件可能采用不同取数和体用规则，请以你学习的体系为准。</p>
@@ -166,7 +167,7 @@ function buildInterpretation(d){
  ];
  return sections.join("\\n\\n");
 }
-function render(d){$("result").style.display="block";$("questionOut").textContent=`所问：${d.q}　｜　${d.time}`;
+function render(d){window.currentDivination=d;$("result").style.display="block";$("questionOut").textContent=`所问：${d.q}　｜　${d.time}`;
  const cards=[["本卦",d.base,d.up,d.lo,d.bits,d.mov],["互卦",d.mut,d.mutUp,d.mutLo,[...d.bits.slice(1,4),...d.bits.slice(2,5)],0],["变卦",d.changed,d.chUp,d.chLo,[...d.bits].map((v,i)=>d.mov===i+1?1-v:v),0]];
  $("hexes").innerHTML=cards.map(c=>`<div class="hexbox"><div><span>${c[0]}</span><strong>${c[1]}</strong><span>${c[2].n}${c[2].sym}上 · ${c[3].n}${c[3].sym}下</span></div>${lineHTML(c[4],c[5])}</div>`).join("");
  let el=$("analysis");el.innerHTML=`<p>上卦：${d.up.n}（${d.up.el}，${d.up.dir}，${d.up.nature}）</p><p>下卦：${d.lo.n}（${d.lo.el}，${d.lo.dir}，${d.lo.nature}）</p><p>动爻：${d.mov===0?"无动爻":`第${d.mov}爻`}</p><p>体卦：${d.body?d.body.n+"（"+d.body.el+"）":"未按动爻法指定"}；用卦：${d.use?d.use.n+"（"+d.use.el+"）":"未按动爻法指定"}</p><p>体用关系：${d.rel}</p><p class="muted">体用分配采用本工具约定：动爻所在经卦为用，另一经卦为体。不同传承可能有不同规则。</p>`;
@@ -178,4 +179,4 @@ function copyReport(){let t=window.currentReport||"";if(navigator.clipboard&&nav
 function downloadReport(){let blob=new Blob([window.currentReport||""],{type:"text/plain;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="梅花易数排盘报告.txt";a.click();URL.revokeObjectURL(a.href)}
 trigrams.forEach((t,i)=>{let o1=document.createElement("option"),o2=document.createElement("option");o1.value=o2.value=i;o1.textContent=`${t.n}（${t.sym} ${t.el}）`;o2.textContent=o1.textContent;$("upper").appendChild(o1);$("lower").appendChild(o2)});$("upper").value="5";$("lower").value="4";$("castDateTime").value=localDateTimeValue(new Date());$("castDateTime").addEventListener("change",refreshLunarPreview);$("castDateTime").addEventListener("input",refreshLunarPreview);refreshLunarPreview();
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(()=>{}));
-</script></body></html>
+</script><script src="./ai-client.js"></script></body></html>
