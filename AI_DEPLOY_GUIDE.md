@@ -1,50 +1,41 @@
-# 梅花·易断：AI 解卦服务部署
+# 梅花·易断：DeepSeek 深度解卦服务部署
 
-App 通过 Cloudflare Worker 转发 AI 请求。密钥只保存在 Worker Secret，不写进网页、APK 或 GitHub 仓库。
+## 当前功能
 
-## 方案 A：连接大肥鱼 / DeepSeek Harness（优先研究）
+- 自动起卦、手动排盘、互卦/变卦计算和本地规则分析在网页及 APK 内完成，不需要账号、API Key 或付费服务。
+- DeepSeek 深度解卦是可选增强功能。只有点击「AI 深度解卦」时，问题、排盘和本地分析材料才会发送到 Cloudflare Worker，再由 Worker 调用 DeepSeek 官方 API。
+- DeepSeek 手机 App 的免费聊天额度与 API 额度相互独立。没有 API Key 或 API 额度时，本地功能照常使用。
 
-目前查到的 DSH 接入方式不是一个官方托管 API，而是给**正在运行的 DSH Web 服务**安装 OpenAI 兼容接口插件。社区有两种可研究的桥接实现：
+## 官方接口
 
-- `huyang2024/dsh-openai-api`：提供 `/v1/chat/completions` 和 `/v1/responses`，MIT 许可。安装说明：`dsh plugin --profile web add github:huyang2024/dsh-openai-api`。
-- `wattetheria/dsh-api-server`：提供 `/v1/chat/completions`，Apache-2.0 许可。它明确说明这是社区集成插件，不是 DeepSeek Harness 官方组件。
+- API 地址：`https://api.deepseek.com/chat/completions`
+- 默认模型：`deepseek-flash`
+- 思考模式：开启，推理强度 high
 
-这两种方式都要求 DSH Web 服务实际运行。普通的 `127.0.0.1` / `localhost` 地址只在运行 DSH 的那台设备上有效，Cloudflare Worker 无法直接访问用户手机或电脑的本机地址。要让 App 云端调用，必须有可从公网安全访问的 HTTPS 地址，并启用 Bearer Token 认证；不要把 DSH 服务裸露到公网。
+官方文档：[首次调用 API](https://api-docs.deepseek.com/zh-cn/) · [Chat Completions API](https://api-docs.deepseek.com/zh-cn/api/create-chat-completion/)
 
-### Worker 配置
+## Cloudflare Worker 配置
 
-在 Cloudflare Worker 的 Settings → Variables and Secrets 中配置：
+在 Cloudflare Worker 的 Settings → Variables and Secrets 中设置：
 
-- Secret `APP_ACCESS_CODE`：App 自己的访问口令。
-- Secret `DSH_API_KEY`：DSH API 桥接插件的 Bearer Token。
-- 普通变量 `DSH_API_BASE_URL`：DSH API 地址，填写到 `/v1`，例如 `https://你的安全域名/v1`。
-- 可选普通变量 `DSH_MODEL`：模型 ID；不填时使用桥接插件声明的默认模型。
-- 可选普通变量 `DSH_AGENT_PRESET`：要使用的 DSH Agent preset。
+- Secret `APP_ACCESS_CODE`：你自己设置的 App 服务访问口令。
+- Secret `DEEPSEEK_API_KEY`：从 DeepSeek 开放平台创建的 API Key。
+- 普通变量 `DEEPSEEK_MODEL`：可选；不填默认使用 `deepseek-flash`。
 
-只配置 DSH 时，不需要 OPENAI_API_KEY。Worker 检测到 DSH_API_BASE_URL 后会优先走 DSH。
+不要把 DeepSeek API Key 写进网页、APK、GitHub 仓库或发到聊天里。它必须只保存在 Worker Secret 中。
 
-## 方案 B：OpenAI API
+## 在 App 中使用
 
-如使用 OpenAI API，配置：
+1. 部署此 Worker，并确认 Worker 地址可通过 HTTPS 访问。
+2. 在 App 的「AI 深度解卦」区域填写 Worker 地址，例如 `https://你的服务名.你的账号.workers.dev`。
+3. 填写与 Worker Secret `APP_ACCESS_CODE` 完全一致的服务访问口令。
+4. 点击「AI 深度解卦」。
 
-- Secret `OPENAI_API_KEY`
-- 普通变量 `OPENAI_MODEL`：必须填写你账户实际有权限使用的模型 ID。
+这里填写的是 Worker 地址和 App 访问口令，不是 DeepSeek API Key。
 
-ChatGPT Free/Plus 订阅不包含 API 额度，API 单独计费。当前不要求用户充值；没有 API 额度时，继续使用本地排盘即可。
+## 费用与隐私
 
-## 在 App 中启用
-
-打开网页或 APK，在“AI 深度解卦”区域填写：
-
-- AI 服务地址：Cloudflare Worker 的完整 HTTPS 地址。
-- 服务访问口令：Worker 的 `APP_ACCESS_CODE`。
-
-点击“AI 深度解卦”。App 只把问题、排盘与本地分析材料发送到 Worker。
-
-## 安全与产品化注意事项
-
-- 不要把 OpenAI Key 或 DSH Bearer Token 放进 App、网页或公开仓库。
-- 给 Worker 配置访问频率限制和用量预算；单一共享口令不是完整的会员系统。
-- 若未来提供 VIP，需另建账号、订单、权益、用量计量、退款和客服流程；不能仅靠隐藏按钮实现真正收费。
-- 若面向公众发布，需要先确认模型服务、DSH 插件和相关内容的许可、数据处理规则及应用商店要求。
-- 服务不可用时，App 原有本地排盘和规则分析仍可继续使用。
+- DeepSeek API 按官方 API 计费，和 DeepSeek 手机 App 的免费聊天不是同一额度。请先查看官方价格和账户余额；本项目不会自动替用户充值。
+- 没有配置 API Key、余额不足或服务不可用时，用户仍可使用本地排盘和规则分析。
+- Worker 只在用户主动点击 AI 深度解卦时接收问题和排盘材料。请勿输入不必要的个人敏感信息。
+- 若以后面向公众提供 VIP，需要另行实现账号、订单、权益、用量限制、退款和隐私规则；仅隐藏按钮不能构成可靠的会员系统。
