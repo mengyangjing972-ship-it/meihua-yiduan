@@ -6,6 +6,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebStorage;
 import android.webkit.WebResourceRequest;
 import android.view.View;
 import android.view.Window;
@@ -22,7 +23,11 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(0xFF18251F);
         webView = new WebView(this);
         webView.setBackgroundColor(0xFFF5F3ED);
+        // Clear stale WebView storage so the app loads the current web release.
+        webView.clearCache(true);
+        WebStorage.getInstance().deleteAllData();
         WebSettings settings = webView.getSettings();
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
@@ -36,11 +41,7 @@ public class MainActivity extends Activity {
         });
         webView.setWebChromeClient(new WebChromeClient());
         setContentView(webView);
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
-            webView.loadUrl("https://mengyangjing972-ship-it.github.io/meihua-yiduan/");
-        }
+        webView.loadUrl("https://mengyangjing972-ship-it.github.io/meihua-yiduan/?appVersion=2");
     }
 
     @Override
