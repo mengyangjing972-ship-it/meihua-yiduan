@@ -54,6 +54,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:20px}
 </section>
 <footer>梅花 · 易断 · 第一版 · 本地运行，不上传问题内容</footer>
 </main>
+<script src="lunar.js"></script>
 <script>
 const trigrams=[
 {n:"乾",num:1,el:"金",sym:"☰",bits:[1,1,1],dir:"西北",nature:"天、刚健、圆形、领导、父亲"},
@@ -95,14 +96,12 @@ const chineseNums={"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八"
 const lunarDays=["初一","初二","初三","初四","初五","初六","初七","初八","初九","初十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十","廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"];
 function localDateTimeValue(d){const p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
 function getLunarParts(date){
- const parts=new Intl.DateTimeFormat("zh-CN-u-ca-chinese",{year:"numeric",month:"long",day:"numeric"}).formatToParts(date);
- const val=t=>parts.find(p=>p.type===t)?.value||"";
- const yearText=val("year"),monthText=val("month"),dayText=val("day");
- const branch=earthlyBranches.find(b=>yearText.includes(b));
- const monthNumber=chineseNums[monthText.replace("闰","").replace("月","")];
- const dayNumber=lunarDays.indexOf(dayText)+1;
- if(!branch||!monthNumber||!dayNumber)throw new Error("手机系统暂不支持自动农历换算，请更新系统或使用手动排盘。");
- return {yearText,branch,yearNumber:earthlyBranches.indexOf(branch)+1,monthNumber,monthText,dayNumber,dayText};
+ if(typeof Solar==="undefined")throw new Error("农历计算模块尚未加载，请刷新页面后重试。");
+ const solar=Solar.fromYmdHms(date.getFullYear(),date.getMonth()+1,date.getDate(),date.getHours(),date.getMinutes(),0);
+ const lunar=solar.getLunar(),branch=lunar.getYearZhiExact(),monthValue=lunar.getMonth(),dayNumber=lunar.getDay();
+ const monthNumber=Math.abs(monthValue),monthText=(monthValue<0?"闰":"")+monthNumber+"月",dayText=lunar.getDayInChinese();
+ if(!branch||!monthNumber||!dayNumber)throw new Error("该日期无法换算农历，请检查日期。");
+ return {yearText:lunar.getYearInChinese()+branch+"年",branch,yearNumber:earthlyBranches.indexOf(branch)+1,monthNumber,monthText,dayNumber,dayText};
 }
 function refreshLunarPreview(){const raw=$("castDateTime").value;if(!raw)return;try{const [datePart,timePart]=raw.split("T"),[yy,mm,dd]=datePart.split("-").map(Number),[hh,mi]=timePart.split(":").map(Number),date=new Date(yy,mm-1,dd,hh,mi);const l=getLunarParts(date);const h=earthlyBranches[Math.floor(((hh+1)%24)/2)];$("lunarPreview").textContent=`农历：${l.yearText} ${l.monthText}${l.dayText} · ${h}时（年支数${l.yearNumber}，时支数${earthlyBranches.indexOf(h)+1}）`;}catch(e){$("lunarPreview").textContent=e.message;}}
 function autoCast(){const raw=$("castDateTime").value;if(!raw){alert("请先选择起卦日期和时间。");return}
